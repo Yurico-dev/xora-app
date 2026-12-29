@@ -92,3 +92,43 @@ jobs:
           async function masuk(){const u=ambil();if(!u)return;const d=await db.collection("xora_acc").doc(u).get();
           if(!d.exists)return alert("Akun belum ada, daftar dulu");
           if(d.data().pinHash!==await hash(pin.value))return alert("PIN salah");
+          me=u;myRole=d.data().role;login.style.display="none";app.style.display="block";buka("chat");
+          if(myRole==="owner")document.getElementById("tab-owner").style.display="block";
+          profil.innerHTML="<b>"+me+"</b><br>Role: "+myRole+"<br>Saldo: "+d.data().saldo+"<br>EXP: "+d.data().exp+"<br>Premium: "+(d.data().premium?"Ya":"Tidak")+"<br>VIP: "+(d.data().vip?"Ya":"Tidak");
+          const on=()=>db.collection("online").doc(me).set({username:me,role:myRole,lastSeen:firebase.firestore.FieldValue.serverTimestamp()});
+          on();setInterval(on,30000);dengar();dengarOnline();bersih();setInterval(bersih,10000)}
+          function targetRef(){const t=target.value.trim().toUpperCase();if(!t){alert("Isi username target");return null}return db.collection("xora_acc").doc(t)}
+          async function cekTarget(){const r=targetRef();if(!r)return;const d=await r.get();
+          if(!d.exists)return infoTarget.textContent="Akun tidak ditemukan";
+          const x=d.data();infoTarget.innerHTML="<b>"+x.username+"</b> | "+x.role+"<br>Saldo: "+x.saldo+" | EXP: "+x.exp+"<br>Premium: "+(x.premium?"Ya":"Tidak")+" | VIP: "+(x.vip?"Ya":"Tidak")}
+          async function ubahAngka(field){const r=targetRef();if(!r)return;const n=Number(jumlah.value);
+          if(!n)return alert("Isi jumlahnya, bisa minus buat mengurangi");
+          await r.update({[field]:firebase.firestore.FieldValue.increment(n)});alert("Berhasil");cekTarget()}
+          async function toggleFitur(field){const r=targetRef();if(!r)return;const d=await r.get();
+          if(!d.exists)return alert("Akun tidak ditemukan");
+          await r.update({[field]:!d.data()[field]});alert("Berhasil");cekTarget()}
+          async function ubahRole(){const r=targetRef();if(!r)return;
+          await r.update({role:roleBaru.value});alert("Role diubah jadi "+roleBaru.value);cekTarget()}
+          function dengar(){db.collection("chat").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{chat.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b> <span class=role>"+(d.data().role||"")+"</span>: "+d.data().text+"</p>").join("");chat.scrollTop=chat.scrollHeight})}
+          function dengarOnline(){db.collection("online").orderBy("lastSeen","desc").limit(100).onSnapshot(s=>{
+          const batas=Date.now()-90000;
+          listOnline.innerHTML=s.docs.filter(d=>d.data().lastSeen&&d.data().lastSeen.toMillis()>batas)
+          .map(d=>"<div class=orang onclick=\"bukaDm('"+d.data().username+"')\"><span class=dot>●</span> <b>"+d.data().username+"</b> <span class=role>"+d.data().role+"</span></div>").join("")||"<p>Belum ada yang online</p>"})}
+          function roomDm(){return [me,lawan].sort().join("__")}
+          function bukaDm(nama){lawan=(nama||"").trim().toUpperCase();
+          if(!lawan)return alert("Isi username tujuan");
+          if(lawan===me)return alert("Itu akun kamu sendiri");
+          tujuan.value=lawan;judulDm.textContent="DM dengan "+lawan;buka("dm");
+          if(stopDm)stopDm();
+          stopDm=db.collection("dm").doc(roomDm()).collection("messages").orderBy("createdAt","desc").limit(50)
+          .onSnapshot(s=>{isiDm.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b>: "+d.data().text+"</p>").join("");isiDm.scrollTop=isiDm.scrollHeight})}
+          function kirimDm(){if(!lawan)return alert("Buka DM dulu");if(!msgDm.value.trim())return;
+          db.collection("dm").doc(roomDm()).set({users:[me,lawan],lastAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+          db.collection("dm").doc(roomDm()).collection("messages").add({user:me,text:msgDm.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msgDm.value=""}
+          function kirim(){if(!msg.value.trim())return;db.collection("chat").add({user:me,role:myRole,text:msg.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msg.value=""}
+          async function bersih(){const batas=firebase.firestore.Timestamp.fromMillis(Date.now()-120000);const s=await db.collection("chat").where("createdAt","<",batas).limit(500).get();s.forEach(d=>d.ref.delete())}
+          </script></body></html>
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: xora-apk, path: app/build/outputs/apk/debug/app-debug.apk}
