@@ -23,7 +23,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins{id 'com.android.application'}
           android{namespace 'com.xora.app';compileSdk 34
-          defaultConfig{applicationId 'com.xora.app';minSdk 24;targetSdk 34;versionCode 1;versionName '1.0'}}
+          defaultConfig{applicationId 'com.xora.app';minSdk 24;targetSdk 34;versionCode 2;versionName '2.0'}}
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -46,17 +46,32 @@ jobs:
           <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
           <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
           <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-          <style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px}input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}button{background:#7c3aed;color:#fff}#chat{height:55vh;overflow:auto;background:#1c1c1c;padding:10px;border-radius:10px}</style>
+          <style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px}input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}button{background:#7c3aed;color:#fff}.alt{background:#333}#chat{height:50vh;overflow:auto;background:#1c1c1c;padding:10px;border-radius:10px}.role{color:#c4b5fd;font-size:12px}</style>
           </head><body><h2>Xora</h2>
-          <div id="login"><input id="user" placeholder="Username"><input id="pin" type="password" placeholder="PIN"><button onclick="masuk()">Masuk</button></div>
-          <div id="app" style="display:none"><div id="chat"></div><input id="msg" placeholder="Tulis pesan..."><button onclick="kirim()">Kirim</button></div>
+          <div id="login"><input id="user" placeholder="Username"><input id="pin" type="password" placeholder="PIN">
+          <button onclick="masuk()">Masuk</button><button class="alt" onclick="daftar()">Daftar akun baru</button></div>
+          <div id="app" style="display:none"><p id="profil"></p><div id="chat"></div>
+          <input id="msg" placeholder="Tulis pesan..."><button onclick="kirim()">Kirim</button></div>
           <script>
           firebase.initializeApp({apiKey:"AIzaSyDRbMSkPp2NMDJkvKLIFoiiwBKcdjk2-jg",authDomain:"xora-hack.firebaseapp.com",projectId:"xora-hack",storageBucket:"xora-hack.firebasestorage.app",messagingSenderId:"906372268056",appId:"1:906372268056:web:0cf1e091a339fb987ec36d"});
-          const db=firebase.firestore();let me="";
-          function masuk(){me=user.value.trim().toUpperCase();if(!me||!pin.value)return alert("Isi username dan PIN");login.style.display="none";app.style.display="block";dengar();bersih();setInterval(bersih,10000)}
-          function dengar(){db.collection("globalChat").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{chat.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b>: "+d.data().text+"</p>").join("");chat.scrollTop=chat.scrollHeight})}
-          function kirim(){if(!msg.value.trim())return;db.collection("globalChat").add({user:me,text:msg.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msg.value=""}
-          async function bersih(){const batas=firebase.firestore.Timestamp.fromMillis(Date.now()-120000);const s=await db.collection("globalChat").where("createdAt","<",batas).limit(500).get();s.forEach(d=>d.ref.delete())}
+          const db=firebase.firestore();let me="",myRole="member";
+          async function hash(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+          function ambil(){const u=user.value.trim().toUpperCase();if(!u||!pin.value){alert("Isi username dan PIN");return null}return u}
+          async function daftar(){const u=ambil();if(!u)return;const ref=db.collection("xora_acc").doc(u);
+          if((await ref.get()).exists)return alert("Username sudah dipakai");
+          const ada=await db.collection("xora_acc").limit(1).get();
+          await ref.set({username:u,pinHash:await hash(pin.value),role:ada.empty?"owner":"member",saldo:0,exp:0,premium:false,vip:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          alert("Berhasil daftar, sekarang pencet Masuk")}
+          async function masuk(){const u=ambil();if(!u)return;const d=await db.collection("xora_acc").doc(u).get();
+          if(!d.exists)return alert("Akun belum ada, daftar dulu");
+          if(d.data().pinHash!==await hash(pin.value))return alert("PIN salah");
+          me=u;myRole=d.data().role;login.style.display="none";app.style.display="block";
+          profil.textContent=me+" | "+myRole+" | Saldo "+d.data().saldo+" | EXP "+d.data().exp;
+          db.collection("online").doc(me).set({username:me,role:myRole,lastSeen:firebase.firestore.FieldValue.serverTimestamp()});
+          dengar();bersih();setInterval(bersih,10000)}
+          function dengar(){db.collection("chat").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{chat.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b> <span class=role>"+(d.data().role||"")+"</span>: "+d.data().text+"</p>").join("");chat.scrollTop=chat.scrollHeight})}
+          function kirim(){if(!msg.value.trim())return;db.collection("chat").add({user:me,role:myRole,text:msg.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msg.value=""}
+          async function bersih(){const batas=firebase.firestore.Timestamp.fromMillis(Date.now()-120000);const s=await db.collection("chat").where("createdAt","<",batas).limit(500).get();s.forEach(d=>d.ref.delete())}
           </script></body></html>
           EOF
       - run: gradle assembleDebug
