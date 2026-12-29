@@ -23,7 +23,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins{id 'com.android.application'}
           android{namespace 'com.xora.app';compileSdk 34
-          defaultConfig{applicationId 'com.xora.app';minSdk 24;targetSdk 34;versionCode 4;versionName '4.0'}}
+          defaultConfig{applicationId 'com.xora.app';minSdk 24;targetSdk 34;versionCode 5;versionName '5.0'}}
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -46,7 +46,7 @@ jobs:
           <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
           <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
           <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-          <style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px;padding-bottom:80px}input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}button{background:#7c3aed;color:#fff}.alt{background:#333}.box{height:45vh;overflow:auto;background:#1c1c1c;padding:10px;border-radius:10px}.role{color:#c4b5fd;font-size:12px}.dot{color:#4ade80}.orang{padding:10px;border-bottom:1px solid #333}#menu{position:fixed;left:0;right:0;bottom:0;background:#1c1c1c;display:flex}#menu button{flex:1;margin:0;border-radius:0;background:#1c1c1c;padding:16px}#menu button.aktif{background:#7c3aed}.halaman{display:none}</style>
+          <style>body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px;padding-bottom:80px}input,button,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}button{background:#7c3aed;color:#fff}.alt{background:#333}.box{height:45vh;overflow:auto;background:#1c1c1c;padding:10px;border-radius:10px}.role{color:#c4b5fd;font-size:12px}.dot{color:#4ade80}.orang{padding:10px;border-bottom:1px solid #333}#menu{position:fixed;left:0;right:0;bottom:0;background:#1c1c1c;display:flex}#menu button{flex:1;margin:0;border-radius:0;background:#1c1c1c;padding:16px 4px;font-size:13px}#menu button.aktif{background:#7c3aed}.halaman{display:none}</style>
           </head><body><h2>Xora</h2>
           <div id="login"><input id="user" placeholder="Username"><input id="pin" type="password" placeholder="PIN">
           <button onclick="masuk()">Masuk</button><button class="alt" onclick="daftar()">Daftar akun baru</button></div>
@@ -58,11 +58,22 @@ jobs:
           <div id="isiDm" class="box"></div>
           <input id="msgDm" placeholder="Tulis pesan DM..."><button onclick="kirimDm()">Kirim DM</button></div>
           <div id="hal-online" class="halaman"><h3>Online</h3><div id="listOnline" class="box"></div></div>
+          <div id="hal-owner" class="halaman"><h3>Panel Owner</h3>
+          <input id="target" placeholder="Username target">
+          <button class="alt" onclick="cekTarget()">Cek akun target</button><p id="infoTarget"></p>
+          <input id="jumlah" type="number" placeholder="Jumlah saldo / EXP">
+          <button onclick="ubahAngka('saldo')">Tambah Saldo</button>
+          <button onclick="ubahAngka('exp')">Tambah EXP</button>
+          <button onclick="toggleFitur('premium')">Premium On/Off</button>
+          <button onclick="toggleFitur('vip')">VIP On/Off</button>
+          <select id="roleBaru"><option>member</option><option>admin</option><option>owner</option></select>
+          <button onclick="ubahRole()">Ubah Role</button></div>
           <div id="hal-profil" class="halaman"><h3>Profil</h3><p id="profil"></p>
           <button class="alt" onclick="location.reload()">Keluar</button></div>
           <div id="menu"><button id="tab-chat" onclick="buka('chat')">Chat</button>
           <button id="tab-dm" onclick="buka('dm')">DM</button>
           <button id="tab-online" onclick="buka('online')">Online</button>
+          <button id="tab-owner" onclick="buka('owner')" style="display:none">Owner</button>
           <button id="tab-profil" onclick="buka('profil')">Profil</button></div></div>
           <script>
           firebase.initializeApp({apiKey:"AIzaSyDRbMSkPp2NMDJkvKLIFoiiwBKcdjk2-jg",authDomain:"xora-hack.firebaseapp.com",projectId:"xora-hack",storageBucket:"xora-hack.firebasestorage.app",messagingSenderId:"906372268056",appId:"1:906372268056:web:0cf1e091a339fb987ec36d"});
@@ -81,30 +92,3 @@ jobs:
           async function masuk(){const u=ambil();if(!u)return;const d=await db.collection("xora_acc").doc(u).get();
           if(!d.exists)return alert("Akun belum ada, daftar dulu");
           if(d.data().pinHash!==await hash(pin.value))return alert("PIN salah");
-          me=u;myRole=d.data().role;login.style.display="none";app.style.display="block";buka("chat");
-          profil.innerHTML="<b>"+me+"</b><br>Role: "+myRole+"<br>Saldo: "+d.data().saldo+"<br>EXP: "+d.data().exp+"<br>Premium: "+(d.data().premium?"Ya":"Tidak")+"<br>VIP: "+(d.data().vip?"Ya":"Tidak");
-          const on=()=>db.collection("online").doc(me).set({username:me,role:myRole,lastSeen:firebase.firestore.FieldValue.serverTimestamp()});
-          on();setInterval(on,30000);dengar();dengarOnline();bersih();setInterval(bersih,10000)}
-          function dengar(){db.collection("chat").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{chat.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b> <span class=role>"+(d.data().role||"")+"</span>: "+d.data().text+"</p>").join("");chat.scrollTop=chat.scrollHeight})}
-          function dengarOnline(){db.collection("online").orderBy("lastSeen","desc").limit(100).onSnapshot(s=>{
-          const batas=Date.now()-90000;
-          listOnline.innerHTML=s.docs.filter(d=>d.data().lastSeen&&d.data().lastSeen.toMillis()>batas)
-          .map(d=>"<div class=orang onclick=\"bukaDm('"+d.data().username+"')\"><span class=dot>●</span> <b>"+d.data().username+"</b> <span class=role>"+d.data().role+"</span></div>").join("")||"<p>Belum ada yang online</p>"})}
-          function roomDm(){return [me,lawan].sort().join("__")}
-          function bukaDm(nama){lawan=(nama||"").trim().toUpperCase();
-          if(!lawan)return alert("Isi username tujuan");
-          if(lawan===me)return alert("Itu akun kamu sendiri");
-          tujuan.value=lawan;judulDm.textContent="DM dengan "+lawan;buka("dm");
-          if(stopDm)stopDm();
-          stopDm=db.collection("dm").doc(roomDm()).collection("messages").orderBy("createdAt","desc").limit(50)
-          .onSnapshot(s=>{isiDm.innerHTML=s.docs.reverse().map(d=>"<p><b>"+d.data().user+"</b>: "+d.data().text+"</p>").join("");isiDm.scrollTop=isiDm.scrollHeight})}
-          function kirimDm(){if(!lawan)return alert("Buka DM dulu");if(!msgDm.value.trim())return;
-          db.collection("dm").doc(roomDm()).set({users:[me,lawan],lastAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-          db.collection("dm").doc(roomDm()).collection("messages").add({user:me,text:msgDm.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msgDm.value=""}
-          function kirim(){if(!msg.value.trim())return;db.collection("chat").add({user:me,role:myRole,text:msg.value.trim(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});msg.value=""}
-          async function bersih(){const batas=firebase.firestore.Timestamp.fromMillis(Date.now()-120000);const s=await db.collection("chat").where("createdAt","<",batas).limit(500).get();s.forEach(d=>d.ref.delete())}
-          </script></body></html>
-          EOF
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with: {name: xora-apk, path: app/build/outputs/apk/debug/app-debug.apk}
